@@ -2,7 +2,7 @@
 
 Protótipo de interface para um gerenciador de kernels seguro e integrado ao GNOME, feito em Rust, GTK 4 e libadwaita.
 
-Nesta etapa, a aplicação detecta os kernels RPM instalados e permite definir qual deles será usado na próxima inicialização. Ela não instala nem remove kernels.
+Nesta etapa, a aplicação detecta os kernels RPM instalados e permite definir qual deles será usado na próxima inicialização.
 
 ## Registros
 
