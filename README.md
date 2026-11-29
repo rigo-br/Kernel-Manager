@@ -1,94 +1,126 @@
-# Kernel Manager
+# Monolito Core
 
-Gerenciador gráfico de kernels para Fedora, feito em Rust, GTK 4 e libadwaita
+O módulo de **gerenciamento de kernels** do ecossistema Monolito, em Rust (GTK 4 +
+libadwaita). Parte do gerenciador de kernels do Nexus 26.8.0 (`nexus/kernel.py` e
+`nexus/pages/kernels.py`, a base congelada do ecossistema), com as mesmas regras de
+segurança e as mesmas mensagens.
+
+Funciona em **Fedora**, **Debian/Ubuntu** (e derivadas) e **Arch** (e
+derivadas). Em sistemas imutáveis (Silverblue, Bazzite) e em distros sem dnf,
+apt ou pacman, o app explica por que não se aplica em vez de tentar.
 
 ## O que ele faz
 
-- **Visão geral**: mostra o kernel em execução, o kernel padrão de boot, e
-  confirma que existe uma opção de recuperação disponível.
-- **Kernels instalados**: lista todos os kernels detectados via `grubby`,
-  com tipo (Fedora, CachyOS, LongTerm, Vanilla), permite definir um deles
-  como padrão de boot e remover um kernel que não seja o padrão nem o que
-  está em execução.
-- **Atualizações**: consulta atualizações de kernel disponíveis
-  (`dnf check-update`) e permite baixá-las para o cache local sem instalar
-  nem trocar o kernel padrão.
-- **Instalar Kernel**: busca pacotes de kernel disponíveis nos repositórios
-  habilitados (com filtro de busca) para instalar uma versão que ainda não
-  está no sistema, e inclui um atalho para habilitar o COPR do kernel
-  CachyOS e instalá-lo num clique.
-- **Fontes**: mostra quais fontes de pacotes estão habilitadas (por ora,
-  somente os repositórios oficiais do Fedora — COPRs externos ficam
-  desligados por padrão).
+- **Visão geral**: kernel em execução, kernel padrão do bootloader, e se há um
+  kernel de reserva (só afirma "reserva disponível" quando há mesmo 2 ou mais).
+- **Kernels instalados**: lista (do mais novo ao mais velho), define o padrão
+  (Fedora e Debian/Ubuntu) e remove um kernel, com as proteções abaixo.
+- **Atualizações**: procura e baixa atualizações de kernel. No Arch não existe
+  "só baixar", então o botão atualiza o sistema e o texto diz isso.
+- **Instalar um kernel**: busca pacotes nos repositórios habilitados (com
+  filtro) e tem atalhos de um clique para kernels modificados: **XanMod e
+  Liquorix** (Debian/Ubuntu, com chave verificada e rollback) o kernel mais novo do próprio Debian (**backports**, repositório oficial) e o **CachyOS** em build da comunidade (PsyCachy; só Ubuntu e derivadas, hash conferido, com aviso de idade), CachyOS e o kernel upstream
+  oficial do Fedora Project (Fedora, via COPR) e linux-zen (Arch). Cada um pede confirmação e avisa sobre o
+  Secure Boot, lendo o estado real do firmware (esses kernels não são assinados).
+- **Fontes**: de onde os kernels podem vir neste sistema (repositórios configurados e fontes
+  alternativas: COPRs no Fedora, XanMod e Liquorix no Debian/Ubuntu, repositório oficial e AUR no
+  Arch), com o estado de cada uma: Ativo, Desativado, Não detectado ou Não verificado. É só
+  informativa: lê os arquivos de configuração, sem root e sem rede, e não habilita nada.
+- **Sobre**: versão, distro detectada e licença. Feito por Rigo.
 
-## Segurança e privilégios
+Português e inglês, pelo idioma do sistema (`LANG`), com o mesmo catálogo de
+traduções do Nexus (a base).
 
-Toda ação que precisa de root (ler o kernel padrão configurado, definir um
-novo padrão, instalar, atualizar ou remover pacotes) roda através de uma
-única sessão privilegiada (`pkexec`) mantida viva durante a execução do
-app — a senha só é pedida uma vez por sessão, não a cada ação. Operações
-somente leitura que não precisam de privilégio (buscar pacotes disponíveis,
-por exemplo) rodam sem pedir senha.
+## Proteções (herdadas do Nexus)
 
-Um "watchdog" interno cancela qualquer comando que trave por mais de 150
-segundos, para que o aplicativo nunca fique preso indefinidamente esperando
-uma resposta que não vai chegar.
+Remover um kernel só é permitido se:
 
-## Registros
+1. não é o kernel em execução;
+2. dá para identificar o kernel em execução (senão nada é removível);
+3. não é o kernel que o bootloader vai iniciar;
+4. sobram pelo menos 2 kernels.
 
-O aplicativo grava eventos técnicos em
-`~/.local/state/fedora-kernel-manager/kernel-manager.log` (ou no diretório
-definido por `XDG_STATE_HOME`). O arquivo é rotacionado ao atingir 512 KiB e
-mantém uma cópia anterior. Senhas, tokens e a saída completa de comandos
-sensíveis não são registrados — só o essencial pra diagnosticar problemas.
+A regra é uma só (`logic::check_kernel_removal`): a tela a usa para desabilitar
+o botão e mostrar o motivo, e o comando de remoção a usa **de novo**, lendo o
+sistema, no instante exato da remoção. Se não der para listar os kernels ou
+ler o bootloader, ele recusa. Depois do `dnf remove`/`apt-get purge`/`pacman -R`
+o app relê os kernels e só diz "removido" se o pacote realmente saiu.
 
-## Dependências de desenvolvimento no Fedora
+No Arch o app não define o padrão (quem define é o bootloader), mas **lê** a
+escolha do GRUB, systemd-boot, rEFInd ou Limine para não deixar remover esse
+kernel.
+
+## Privilégios
+
+Toda ação que muda o sistema roda numa única sessão `pkexec bash` (uma senha
+por execução). Cada comando é executado com `timeout` por dentro da sessão
+(150 s nas consultas, 1 h nas operações de pacote), o marcador de fim de
+comando é aleatório e a senha tem prazo de 5 min. A leitura do kernel padrão
+no Fedora/Debian pede senha, por isso só acontece quando você clica em "Ler".
+Sem `pkexec`, as ações de root ficam desligadas, com explicação, e listar
+continua funcionando.
+
+Nos repositórios de terceiros (XanMod, Liquorix) o script confere a impressão
+digital da chave **principal** antes de confiar nela; no Liquorix, que publica
+duas chaves principais (uma DSA de 1024 bits de 2009 e uma RSA de 4096), só a
+RSA vai para o chaveiro do apt. Se algo falhar, o repositório é desfeito. Numa
+instalação nova do Debian, que não traz `curl` nem `wget`, o script instala o
+`curl` antes de baixar a chave.
+
+O `apt-get` que escreve recebe `-o DPkg::Lock::Timeout=45`, para esperar o
+atualizador do sistema em vez de falhar na primeira tentativa.
+
+## Compilando
+
+Se preferir instalar à mão, as dependências de desenvolvimento são:
+
+- Fedora: `sudo dnf install gtk4-devel libadwaita-devel gcc pkgconf-pkg-config rust cargo`
+- Debian/Ubuntu: `sudo apt install libgtk-4-dev libadwaita-1-dev build-essential pkg-config rustc cargo`
+- Arch: `sudo pacman -S gtk4 libadwaita base-devel rust`
+
+(Precisa de libadwaita 1.5 ou mais nova.) Depois:
 
 ```bash
-sudo dnf install rust cargo gcc pkgconf-pkg-config gtk4-devel libadwaita-devel
+./run.sh                # confere as dependências (oferece instalar), compila e abre
+./run.sh --test         # roda os testes (inclusive os que executam os scripts de root)
+./run.sh --no-run       # só compila
+./run.sh --appimage     # gera o AppImage (baixa as ferramentas sozinho; sai em dist/)
 ```
 
-## Compilar e rodar
+O `run.sh` reconhece Fedora, Debian/Ubuntu e Arch (e derivadas), mostra o comando de instalação
+e só o executa se você confirmar (`--yes` confirma sozinho).
 
-```bash
-./build-and-run.sh
-```
+## Código
 
-ou manualmente:
+| Arquivo | O que tem |
+| --- | --- |
+| `src/logic.rs` | Regras puras (testadas): remoção, ordem de versões, parsers, bootloaders do Arch, capacidades |
+| `src/scripts.rs` | Scripts bash de root (atualizações, GRUB do Debian, XanMod), testados rodando o bash de verdade |
+| `src/system.rs` | Sessão root, consultas e ações por distro |
+| `src/distro.rs` | Detecção de distro pelo `os-release` |
+| `src/i18n.rs` | Tradução; `po/pt_BR.json` + `tools/gen_i18n.py` geram `src/i18n_pt.rs` |
+| `src/sources.rs` | Fontes de kernel por distro (só lê configuração; testado) |
+| `src/main.rs` | Interface |
 
-```bash
-CARGO_TARGET_DIR=.build cargo run --release
-```
+Para traduzir um texto novo: use `tr("English text")` no código, adicione a
+tradução em `po/pt_BR.json` e rode `python3 tools/gen_i18n.py` (ele falha se
+faltar alguma).
 
-O binário fica em `.build/`, dentro do projeto — nada é instalado no
-sistema.
 
-## Gerar um AppImage
+## Erros e privacidade
 
-```bash
-./make-appimage.sh
-```
+O app **não grava nenhum arquivo de registro**. Quando uma operação falha, a mensagem e a saída do
+comando aparecem na tela, e um botão opcional **Copiar detalhes do erro** copia para a área de
+transferência o diagnóstico (versão, distro e backend, operação, código de saída, mensagem e saída
+do comando) para você colar num relatório. Senhas, tokens, credenciais em URLs e a sua pasta pessoal
+são retirados do texto. Nada é salvo em disco e nada é enviado sozinho.
 
-Baixa o `linuxdeploy` e o plugin GTK (na primeira vez), compila em modo
-release e empacota tudo num `.AppImage` que roda em qualquer máquina Linux
-com FUSE, sem precisar instalar Rust nem bibliotecas de desenvolvimento.
-Precisa ser rodado no Fedora (ou distro equivalente), já que empacota as
-bibliotecas do próprio sistema.
+## Versões
 
-OU BAIXAR O APPIMAGE PRONTO vai da preferencia ;) 
+Padrão do Monolito: **AA.VV.CC** (ano . versão . correção; a cada dez correções sobe a versão).
+No `Cargo.toml` e nos nomes de arquivo aparece sem zeros à esquerda (26.4.0 = 26.04.00).
+A versão aparece na aba Sobre e em `monolito-core --version`.
 
-## Princípios do projeto
+## Licença
 
-- Kernels oficiais do Fedora primeiro; fontes externas (COPRs como o do
-  CachyOS) são recursos avançados, sempre desligados por padrão até o
-  usuário habilitar explicitamente.
-- Nunca remover o kernel em execução ou o kernel padrão atual — é preciso
-  trocar o padrão antes de poder remover um kernel.
-- Trocar o kernel padrão, instalar ou remover pacotes são sempre ações
-  explícitas e confirmadas numa caixa de diálogo antes de rodar.
-- Consultas que não precisam de privilégio (buscar pacotes disponíveis)
-  nunca pedem senha à toa.
-
----
-
-Feito por Rigo.
+GPL-3.0-or-later.

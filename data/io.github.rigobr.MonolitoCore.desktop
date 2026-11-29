@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Monolito Core
+Comment=Gerenciamento de kernels
+Exec=monolito-core
+Icon=io.github.rigobr.MonolitoCore
+Categories=GTK;System;Settings;
+Terminal=false
+StartupNotify=true
