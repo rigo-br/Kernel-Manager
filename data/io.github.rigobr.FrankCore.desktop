@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Frank Core
+Comment=Gerenciamento de kernels
+Exec=frank-core
+Icon=io.github.rigobr.FrankCore
+Categories=GTK;System;
+Terminal=false
+StartupNotify=true

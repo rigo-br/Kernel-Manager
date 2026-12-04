@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.rigobr.FrankCore</id>
+  <name>Frank Core</name>
+  <summary>Gerenciamento de kernels para FrankOS</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <description>
+    <p>
+      Frank Core é o módulo de gerenciamento de kernels do ecossistema FrankOS.
+      Ele lista os kernels instalados, mostra o kernel em execução e o padrão do
+      bootloader, procura e instala atualizações, e permite instalar kernels
+      alternativos.
+    </p>
+    <p>
+      A remoção de um kernel segue regras de segurança rígidas: nunca remove o
+      kernel em execução, nem o kernel padrão do bootloader, e sempre mantém pelo
+      menos dois kernels instalados.
+    </p>
+    <p>
+      Funciona em Fedora, Debian/Ubuntu e Arch (e derivadas). Em sistemas
+      imutáveis o app explica por que não se aplica.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.rigobr.FrankCore.desktop</launchable>
+
+  <url type="homepage">https://github.com/rigo-br/Frank-Core</url>
+  <url type="bugtracker">https://github.com/rigo-br/Frank-Core/issues</url>
+
+  <developer id="io.github.rigobr">
+    <name>Rigo</name>
+  </developer>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="27.1.2" date="2026-12-03">
+      <description>
+        <p>A aba Instalar um kernel passa a esconder os kernels que já estão instalados.</p>
+      </description>
+    </release>
+    <release version="27.1.1" date="2026-12-03">
+      <description>
+        <p>Remove a integração PsyCachy e limpa código e traduções sem uso.</p>
+      </description>
+    </release>
+    <release version="27.1.0" date="2026-12-03">
+      <description>
+        <p>Primeira versão do Frank Core, adaptada do Monolito Core.</p>
+      </description>
+    </release>
+  </releases>
+</component>
